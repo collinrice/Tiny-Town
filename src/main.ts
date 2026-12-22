@@ -19,6 +19,7 @@ let ghost: ({ cell: number } & Preview) | null = null;
 /** The score on screen, which catches up with the real one as points pop. */
 let shown = 0;
 let inspecting = 0;
+let inspected: number | null = null;
 /** Raised on every new town, so late animations from the last one are ignored. */
 let town = 0;
 
@@ -73,6 +74,7 @@ function stopInspecting() {
   if (!inspecting) return;
   clearTimeout(inspecting);
   inspecting = 0;
+  inspected = null;
   stage.paint();
   ui.showPiece();
 }
@@ -103,10 +105,12 @@ function tryAt(cell: number) {
 function inspect(cell: number) {
   const kind = save.board[cell];
   if (!kind) return;
+  const again = inspected === cell;
   stopInspecting();
   cancel();
   stage.hop(cell);
-  if (mode !== 'playing') return;
+  if (mode !== 'playing' || again) return;
+  inspected = cell;
   stage.inspect(cell);
   ui.inspect(kind, cellScore(save.board, cell));
   inspecting = window.setTimeout(stopInspecting, 3500);
@@ -199,7 +203,10 @@ function listen(canvas: HTMLCanvasElement) {
     const { cell, onGhost } = stage.pick(e.clientX, e.clientY);
     press = { id: e.pointerId, onGhost: mode === 'playing' && onGhost, start: cell };
     if (press.onGhost) return;
-    if (cell === null) cancel();
+    if (cell === null) {
+      stopInspecting();
+      cancel();
+    }
     else if (save.board[cell]) inspect(cell);
     else if (mode === 'playing') tryAt(cell);
   });
@@ -247,6 +254,7 @@ async function boot() {
   stage = new Stage(canvas);
   const pictures = Object.fromEntries(KINDS.map((k) => [k, stage.portrait(k, 426)])) as Record<Kind, HTMLCanvasElement>;
   ui = new UI(root, pictures, {
+    tray: stopInspecting,
     menu: () => {
       cancel();
       stopInspecting();

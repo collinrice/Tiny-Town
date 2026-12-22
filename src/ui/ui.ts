@@ -31,9 +31,10 @@ export class UI {
   private shownRank = 0;
   private current?: { kind: Kind; next?: Kind; left: number };
 
-  constructor(private root: HTMLElement, private pictures: Pictures, private on: { menu: () => void }) {
+  constructor(private root: HTMLElement, private pictures: Pictures, private on: { menu: () => void; tray: () => void }) {
     this.hud = el('header.hud.away', {}, this.bestBox, el('div.tally', {}, this.score, this.rank),
       el('button.round', { onclick: () => this.on.menu(), ariaLabel: 'How to play' }, '?'));
+    this.tray.addEventListener('click', () => this.on.tray());
     root.append(this.pins, this.hud, this.tray, this.finish, el('div.turn.sticker', {}, 'Please turn your phone upright'));
   }
 
