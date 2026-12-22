@@ -13,13 +13,12 @@ describe('saving', () => {
     const s = load();
     s.board[3] = s.deck[0];
     s.best = 71;
-    s.noteOpened = true;
     store(s);
     expect(load()).toEqual(s);
   });
   it('keeps the score of a finished town and starts a new one', () => {
     const board: Board = makeDeck();
-    store({ board, deck: makeDeck(), best: 0, games: 1, noteOpened: true });
+    store({ board, deck: makeDeck(), best: 0, games: 1 });
     const s = load();
     expect(s.best).toBe(Math.max(0, totalScore(board)));
     expect(s.board).toEqual(Array(CELLS).fill(null));

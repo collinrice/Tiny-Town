@@ -148,11 +148,11 @@ export class Particles {
     }
   }
 
-  confetti(center: THREE.Vector3, spread: number, count: number, up = 5) {
+  confetti(center: THREE.Vector3, spread: number, count: number) {
     for (let i = 0; i < count; i++) {
       this.papers.emit({
         at: center.clone().add(new THREE.Vector3(rand(-spread, spread) * 0.3, 0, rand(-spread, spread) * 0.3)),
-        velocity: new THREE.Vector3(rand(-spread, spread), rand(up * 0.6, up * 1.5), rand(-spread, spread)),
+        velocity: new THREE.Vector3(rand(-spread, spread), rand(3, 7.5), rand(-spread, spread)),
         color: CONFETTI[i % CONFETTI.length], size: rand(0.06, 0.1), life: rand(1.8, 3.2), gravity: 5, drag: 1.3, sway: 1.4,
       });
     }

@@ -11,8 +11,7 @@ import { UI } from './ui/ui';
 const root = document.getElementById('app')!;
 const save = load();
 
-type Mode = 'gift' | 'reading' | 'playing' | 'finished';
-let mode: Mode = 'reading';
+let mode: 'playing' | 'finished' = 'playing';
 let stage: Stage;
 let ui: UI;
 let ghost: ({ cell: number } & Preview) | null = null;
@@ -52,8 +51,7 @@ function layout() {
 
 function fit() {
   const { top, bottom } = ui.insets(learning());
-  if (mode === 'gift') stage.setInsets(root.clientHeight * 0.2, root.clientHeight * 0.16);
-  else stage.setInsets(top, bottom);
+  stage.setInsets(top, bottom);
 }
 
 function deal() {
@@ -199,7 +197,6 @@ function listen(canvas: HTMLCanvasElement) {
   let press: { id: number; onGhost: boolean; start: number | null } | null = null;
   canvas.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary) return;
-    if (mode === 'gift') return openGift();
     const { cell, onGhost } = stage.pick(e.clientX, e.clientY);
     press = { id: e.pointerId, onGhost: mode === 'playing' && onGhost, start: cell };
     if (press.onGhost) return;
@@ -226,22 +223,6 @@ function listen(canvas: HTMLCanvasElement) {
   canvas.addEventListener('pointercancel', () => (press = null));
 }
 
-let closeWelcome: (() => void) | undefined;
-
-function openGift() {
-  mode = 'reading';
-  tap();
-  closeWelcome?.();
-  stage.openGift();
-  stage.after(0.85, () =>
-    ui.note('Start building', () => {
-      save.noteOpened = true;
-      store(save);
-      play();
-    }),
-  );
-}
-
 async function boot() {
   // The sign is painted onto a texture, so its font has to be there first
   await Promise.race([
@@ -265,12 +246,7 @@ async function boot() {
   listen(canvas);
   stage.setBoard(save.board);
 
-  if (save.noteOpened) play();
-  else {
-    mode = 'gift';
-    stage.showGift();
-    closeWelcome = ui.welcome();
-  }
+  play();
   layout();
   new ResizeObserver(layout).observe(root);
   stage.start();

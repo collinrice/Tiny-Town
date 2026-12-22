@@ -1,5 +1,4 @@
 import { BAG, CELLS, INFO, KINDS, RANKS, rankFor, type Kind } from '../game/rules';
-import { NOTE } from '../note';
 import { el, replay, signed, tone } from './dom';
 
 type Pictures = Record<Kind, HTMLCanvasElement>;
@@ -207,33 +206,17 @@ export class UI {
     this.finish.classList.add('away');
   }
 
-  // --- Welcome, note and guide ----------------------------------------------
+  // --- Guide ----------------------------------------------
 
-  welcome() {
-    const w = el('div.welcome', {}, el('h1.sticker', {}, 'Elysium'), el('p', {}, 'Tap to open'));
-    this.root.append(w);
-    return () => {
-      w.classList.add('away');
-      setTimeout(() => w.remove(), 400);
-    };
-  }
-
-  private dialog(content: HTMLElement, label: string, dismissable: boolean) {
+  private dialog(content: HTMLElement, label: string) {
     const shade = el('div.shade', { role: 'dialog', ariaModal: 'true', ariaLabel: label }, content);
     const close = () => {
       shade.classList.add('leaving');
       setTimeout(() => shade.remove(), 220);
     };
-    if (dismissable) shade.addEventListener('click', (e) => e.target === shade && close());
+    shade.addEventListener('click', (e) => e.target === shade && close());
     this.root.append(shade);
     return close;
-  }
-
-  note(button: string, done?: () => void) {
-    const close = this.dialog(
-      el('div.note', {}, el('h2', {}, NOTE.heading), ...NOTE.lines.map((l) => el('p', {}, l)), el('p.from', {}, NOTE.signature),
-        el('button.big', { onclick: () => { close(); done?.(); } }, button)),
-      'A note for you', false);
   }
 
   guide(options: { canRestart: boolean; restart: () => void }) {
@@ -262,8 +245,7 @@ export class UI {
           el('p.how', {}, '“Next to” means sharing a side. Corners don’t count.'),
           el('ul', {}, ...KINDS.map((k) => el('li', {}, this.picture(k), el('div', {}, el('h3', {}, INFO[k].name, el('small', {}, BAG[k] > 1 ? `up to ${BAG[k]} per town` : 'at most one per town')), el('p', {}, ...ruleText(INFO[k].rule)))))),
           options.canRestart && restart,
-          el('button.big.quiet', { onclick: () => { close(); this.note('Close'); } }, 'Read your note again'),
         )),
-      'How to play', true);
+      'How to play');
   }
 }

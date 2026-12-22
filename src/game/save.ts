@@ -7,7 +7,6 @@ export interface Save {
   deck: Kind[];
   best: number;
   games: number;
-  noteOpened: boolean;
 }
 
 export const newTown = (): Pick<Save, 'board' | 'deck'> => ({ board: Array<null>(CELLS).fill(null), deck: makeDeck() });
@@ -15,13 +14,12 @@ export const newTown = (): Pick<Save, 'board' | 'deck'> => ({ board: Array<null>
 const isKind = (k: unknown): k is Kind => KINDS.includes(k as Kind);
 
 export function load(): Save {
-  const fresh: Save = { ...newTown(), best: 0, games: 0, noteOpened: false };
+  const fresh: Save = { ...newTown(), best: 0, games: 0 };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Save> | null;
     if (!s) return fresh;
     fresh.best = Number(s.best) || 0;
     fresh.games = Number(s.games) || 0;
-    fresh.noteOpened = s.noteOpened === true;
     const { board, deck } = s;
     const valid =
       Array.isArray(board) && board.length === CELLS && board.every((c) => c === null || isKind(c)) &&

@@ -4,7 +4,7 @@ import { Bouncer } from './bouncer';
 import { model } from './buildings';
 import { Daylight } from './daylight';
 import { Island, cellPosition } from './island';
-import { Kit, ball, box, ring } from './kit';
+import { Kit, ball, box } from './kit';
 import { Particles } from './particles';
 import { Sheep } from './sheep';
 
@@ -54,7 +54,6 @@ export class Stage {
   private buildings: (Building | null)[] = Array(CELLS).fill(null);
   private leaving: Bouncer[] = [];
   private ghost: Building | null = null;
-  private gift: { box: Bouncer; lid: THREE.Object3D; opening: number; wiggle: number } | null = null;
   private sign = new THREE.Group();
   private signSwing = 0;
   private signSpeed = 0;
@@ -343,58 +342,6 @@ export class Stage {
     }
   }
 
-  // --- The gift -----------------------------------------------------------
-
-  showGift() {
-    const b = new Bouncer();
-    const base = new Kit(0.18, 0.2)
-      .add(box(0.95, 0.72, 0.95, 0.05), '#ef6a5b')
-      .add(box(0.2, 0.725, 0.965, 0.012), '#fff3d6')
-      .add(box(0.965, 0.725, 0.2, 0.012), '#fff3d6');
-    for (const [x, y] of [[-0.3, 0.18], [0.3, 0.32], [-0.28, 0.5], [0.28, 0.1], [0.32, 0.56]]) {
-      base.add(ball(0.045, 2), '#ffd9a8', { at: [x, y, 0.47], scale: [1, 1, 0.3] });
-      base.add(ball(0.045, 2), '#ffd9a8', { at: [0.47, y, x], scale: [0.3, 1, 1] });
-    }
-    const top = new Kit(0)
-      .add(box(1.06, 0.2, 1.06, 0.05), '#f98272')
-      .add(box(0.22, 0.207, 1.075, 0.012), '#fff3d6')
-      .add(box(1.075, 0.207, 0.22, 0.012), '#fff3d6')
-      .add(ring(0.15, 0.05), '#ffe2a0', { at: [-0.13, 0.32, 0.13], turn: [0, Math.PI / 4, 0.5], scale: [1.15, 0.85, 1] })
-      .add(ring(0.15, 0.05), '#ffe2a0', { at: [0.13, 0.32, -0.13], turn: [0, Math.PI / 4, -0.5], scale: [1.15, 0.85, 1] })
-      .add(ball(0.09, 2), '#ffd15c', { at: [0, 0.25, 0] });
-    const mesh = (k: Kit) => {
-      const m = new THREE.Mesh(k.build().body, this.solid);
-      m.castShadow = m.receiveShadow = true;
-      return m;
-    };
-    const lid = mesh(top);
-    lid.position.y = 0.68;
-    b.group.add(mesh(base), lid);
-    b.y = 7;
-    b.size = b.scale = 1.75;
-    b.onLand = () => {
-      this.particles.dust(new THREE.Vector3());
-      this.dipSpeed -= 2.4;
-      this.signSpeed += 2.4;
-    };
-    this.world.add(b.group);
-    this.sheep.forEach((s, i) => s.sendTo([23, 9][i], true));
-    this.gift = { box: b, lid, opening: 0, wiggle: 2.4 };
-  }
-
-  openGift() {
-    const g = this.gift;
-    if (!g || g.opening) return;
-    g.opening = 0.001;
-    g.box.poke(9);
-    this.after(0.12, () => this.particles.confetti(new THREE.Vector3(0, 1.4, 0), 2.1, 130, 6));
-    this.after(1.5, () => {
-      g.box.size = 0;
-      this.leaving.push(g.box);
-      this.gift = null;
-    });
-  }
-
   // --- Scenery ------------------------------------------------------------
 
   private makeClouds() {
@@ -499,21 +446,6 @@ export class Stage {
       b.group.removeFromParent();
       return false;
     });
-
-    const g = this.gift;
-    if (g) {
-      if (g.opening) {
-        g.opening += dt;
-        const t = g.opening;
-        g.lid.position.set(-0.9 * t, 0.68 + 6.2 * t - 7.5 * t * t, 0.9 * t);
-        g.lid.rotation.set(t * 3, 0, t * 2.4);
-        g.lid.scale.setScalar(Math.max(0.001, 1 - Math.max(0, t - 0.7) * 1.6));
-      } else if ((g.wiggle -= dt) < 0) {
-        g.wiggle = 1.7;
-        g.box.hop(2.3);
-      }
-      g.box.update(dt, time);
-    }
 
     for (const c of this.clouds) {
       c.x += c.speed * dt;
