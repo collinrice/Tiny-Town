@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  @import '/node_modules/@fontsource/bagel-fat-one/latin-400.css';
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body.splash { background: linear-gradient(#5fb4e0, #a9def0 50%, #ffe9cf 98%); display: grid; place-items: center; }
+  h1 { font: 400 74px/1 'Bagel Fat One'; color: #fff8ea; -webkit-text-stroke: 0.13em #4b2e4f; paint-order: stroke fill; stroke-linejoin: round; margin: 0 0 10vh; }
+  canvas { display: block; }
+</style>
+<script type="module">
+  // Draws the app icon and launch screens. Opened by tools/make-assets.mjs.
+  import * as THREE from 'three';
+  import { model } from '/src/scene/buildings.ts';
+  import { Kit, ball, slab } from '/src/scene/kit.ts';
+  if (location.hash === '#splash') {
+    document.body.className = 'splash';
+    document.body.innerHTML = '<h1>Elysium</h1>';
+    await document.fonts.load('74px "Bagel Fat One"');
+  } else {
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(1024, 1024);
+    renderer.shadowMap.enabled = true;
+    document.body.append(renderer.domElement);
+    const scene = new THREE.Scene();
+    const c = document.createElement('canvas');
+    c.width = 4; c.height = 512;
+    const g = c.getContext('2d');
+    const sky = g.createLinearGradient(0, 0, 0, 512);
+    sky.addColorStop(0, '#3f9fdd'); sky.addColorStop(0.6, '#93d8f3'); sky.addColorStop(1, '#ffe6c4');
+    g.fillStyle = sky; g.fillRect(0, 0, 4, 512);
+    scene.background = new THREE.CanvasTexture(c);
+    scene.background.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const add = (geo, m = mat) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
+    const base = new Kit(0).add(slab(1.22, 0.16, 0.2, 0.04), '#7cc561', { at: [0, -0.15, 0] }).add(slab(1.12, 0.14, 0.2, 0.04), '#b98a68', { at: [0, -0.27, 0] });
+    base.add(new THREE.CylinderGeometry(0.56, 0.1, 0.5, 7), '#a894a8', { at: [0, -0.48, 0] });
+    add(base.build().body);
+    const m = model('cottage');
+    add(m.body);
+    const lit = add(m.windows, new THREE.MeshBasicMaterial({ color: '#ffdc7d' })); lit.castShadow = false;
+    const sun = new THREE.DirectionalLight('#fff4dc', 2.9);
+    sun.position.set(0.8, 6, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.01;
+    Object.assign(sun.shadow.camera, { left: -1.5, right: 1.5, top: 1.5, bottom: -1.5 });
+    scene.add(sun, new THREE.HemisphereLight('#e4f4ff', '#e8cfae', 1.7));
+    const cam = new THREE.OrthographicCamera(-0.93, 0.93, 1.1, -0.76, 0.1, 40);
+    const p = THREE.MathUtils.degToRad(33);
+    cam.position.set(Math.sin(Math.PI / 4) * Math.cos(p), Math.sin(p), Math.cos(Math.PI / 4) * Math.cos(p)).multiplyScalar(10);
+    cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+    const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1), out = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 2);
+    const white = new THREE.MeshLambertMaterial({ color: '#fff', emissive: '#fff', emissiveIntensity: 0.18 });
+    for (const [x, y, r, z] of [[-0.95, -0.62, 0.3, 3], [-0.6, -0.7, 0.28, 3], [-0.28, -0.8, 0.2, 3], [0.98, -0.66, 0.3, 3], [0.62, -0.74, 0.24, 3], [-0.85, 0.62, 0.13, -4], [-0.68, 0.66, 0.16, -4], [-0.5, 0.61, 0.11, -4]]) {
+      const b = new THREE.Mesh(ball(r, 5), white);
+      b.position.copy(right.clone().multiplyScalar(x).addScaledVector(up, y).addScaledVector(out, z));
+      scene.add(b);
+    }
+    renderer.render(scene, cam);
+  }
+  document.title = 'done';
+</script>
