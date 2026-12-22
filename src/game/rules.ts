@@ -20,7 +20,8 @@ export interface KindInfo {
   any?: number;
   /** Points for each *different* kind in reach. */
   anyNewKind?: number;
-  sentence: string;
+  /** The rule in plain words. `+[...]` marks points earned and `-[...]` points lost. */
+  rule: string;
 }
 
 export const INFO: Record<Kind, KindInfo> = {
@@ -28,45 +29,45 @@ export const INFO: Record<Kind, KindInfo> = {
     name: 'Cottage',
     reach: 'beside',
     likes: { cottage: 2 },
-    sentence: 'Loves company. +2 for each Cottage beside it.',
+    rule: 'Earns +[2 points] for each cottage next to it.',
   },
   garden: {
     name: 'Garden',
     reach: 'beside',
     likes: { cottage: 2 },
-    sentence: 'Made for front doors. +2 for each Cottage beside it.',
+    rule: 'Earns +[2 points] for each cottage next to it.',
   },
   windmill: {
     name: 'Windmill',
     reach: 'beside',
     likes: { garden: 3, cottage: -3 },
-    sentence: 'Breezy but noisy. +3 for each Garden beside it, −3 for each Cottage.',
+    rule: 'Earns +[3 points] for each garden next to it. Loses -[3 points] for each cottage.',
   },
   bakery: {
     name: 'Bakery',
     reach: 'beside',
     likes: { windmill: 4, cottage: 1, bakery: -3 },
-    sentence: 'Needs flour and customers. +4 for each Windmill beside it, +1 for each Cottage, −3 for a rival Bakery.',
+    rule: 'Earns +[4 points] for each windmill next to it and +[1 point] for each cottage. Loses -[3 points] for each other bakery.',
   },
   fountain: {
     name: 'Fountain',
     reach: 'beside',
     likes: {},
     anyNewKind: 2,
-    sentence: 'Likes a mixed crowd. +2 for each different kind of building beside it.',
+    rule: 'Earns +[2 points] for each different kind of building next to it, except other fountains.',
   },
   belltower: {
     name: 'Bell Tower',
     reach: 'line',
     likes: { cottage: 1 },
-    sentence: 'Heard all down the street. +1 for each Cottage in its row and column.',
+    rule: 'Earns +[1 point] for each cottage in the same row or column.',
   },
   temple: {
     name: 'Temple',
     reach: 'around',
     likes: {},
     any: 1,
-    sentence: 'The heart of Elysium. +1 for each building around it, corners included.',
+    rule: 'Earns +[1 point] for each building around it, including diagonally.',
   },
 };
 

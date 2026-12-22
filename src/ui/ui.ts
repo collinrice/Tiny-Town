@@ -1,11 +1,15 @@
-import { BAG, INFO, KINDS, RANKS, rankFor, type Kind } from '../game/rules';
+import { BAG, CELLS, INFO, KINDS, RANKS, rankFor, type Kind } from '../game/rules';
 import { NOTE } from '../note';
 import { el, replay, signed, tone } from './dom';
 
 type Pictures = Record<Kind, HTMLCanvasElement>;
 type Locate = () => { x: number; y: number };
 
-const REACH_WORDS = { beside: 'for each one beside it', line: 'for each in its row and column', around: 'touching it, corners too' };
+const points = (n: number) => (Math.abs(n) === 1 ? 'point' : 'points');
+
+/** Turns a rule's `+[2 points]` marks into coloured text. */
+const ruleText = (rule: string) =>
+  rule.split(/([+-]\[[^\]]*\])/).map((part) => (/^[+-]\[/.test(part) ? el(`b.${part[0] === '+' ? 'good' : 'bad'}`, {}, part.slice(2, -1)) : part));
 
 export class UI {
   private best = el('b.sticker', {}, '0');
@@ -20,19 +24,17 @@ export class UI {
   private previews: HTMLElement[] = [];
   private now = el('div.now');
   private about = el('div.about');
-  private next = el('div');
-  private left = el('span');
-  private afterBox = el('div.after', {}, el('span', {}, 'Next'), this.next, this.left);
+  private side = el('div.side');
   private coach = el('div.coach.away');
-  private tray = el('section.tray.away', {}, this.now, this.about, this.afterBox, this.coach);
+  private tray = el('section.tray.away', {}, this.now, this.about, this.side, this.coach);
   private finish = el('section.finish.away');
   private shownRank = 0;
-  private current?: Kind;
+  private current?: { kind: Kind; next?: Kind; left: number };
 
   constructor(private root: HTMLElement, private pictures: Pictures, private on: { menu: () => void }) {
     this.hud = el('header.hud.away', {}, this.bestBox, el('div.tally', {}, this.score, this.rank),
       el('button.round', { onclick: () => this.on.menu(), ariaLabel: 'How to play' }, '?'));
-    root.append(this.pins, this.hud, this.tray, this.finish, el('div.turn.sticker', {}, 'Turn me upright!'));
+    root.append(this.pins, this.hud, this.tray, this.finish, el('div.turn.sticker', {}, 'Please turn your phone upright'));
   }
 
   /** Space the interface takes at the top and bottom of the screen. */
@@ -71,43 +73,36 @@ export class UI {
   // --- Tray -----------------------------------------------------------
 
   deal(kind: Kind, next: Kind | undefined, left: number) {
-    this.current = kind;
-    const picture = this.picture(kind);
-    picture.classList.add('in');
-    this.now.replaceChildren(picture);
-    this.describe(kind);
-    this.next.replaceChildren();
-    if (next) {
-      const small = this.picture(next);
-      small.classList.add('in');
-      this.next.append(small);
-      this.next.setAttribute('aria-label', INFO[next].name);
-    }
-    this.next.hidden = !next;
-    (this.afterBox.firstChild as HTMLElement).textContent = next ? 'Next' : 'Last one';
-    this.left.textContent = next ? `${left} to go` : '';
+    this.current = { kind, next, left };
+    this.showCurrent('in');
   }
 
-  private describe(kind: Kind, earning?: number) {
-    const info = INFO[kind];
-    const wants = el('div.wants', { role: 'img', ariaLabel: info.sentence });
-    for (const [other, points] of Object.entries(info.likes)) wants.append(el(`div.want.${tone(points)}`, {}, this.picture(other as Kind), signed(points)));
-    if (wants.childElementCount > 2) wants.classList.add('many');
-    if (info.any) wants.append(el('div.want.wide', {}, signed(info.any), el('span', {}, 'per building')));
-    if (info.anyNewKind) wants.append(el('div.want.wide', {}, signed(info.anyNewKind), el('span', {}, 'per different kind')));
-    this.about.replaceChildren(el('h2', {}, info.name), wants, el('p', {}, earning === undefined ? info.anyNewKind ? 'beside it' : REACH_WORDS[info.reach] : `Earning ${signed(earning).replace('+', '')} right now`));
+  private showCurrent(animation = '') {
+    if (!this.current) return;
+    const { kind, next, left } = this.current;
+    this.describe(kind, left === 1 ? 'Last building' : `Building ${CELLS + 1 - left} of ${CELLS}`, animation);
+    this.side.replaceChildren();
+    if (!next) return;
+    const picture = this.picture(next);
+    if (animation) picture.classList.add(animation);
+    this.side.append(el('span', {}, 'Up next'), el('div.frame', {}, picture), el('span', {}, INFO[next].name));
+  }
+
+  private describe(kind: Kind, label: string, animation = '') {
+    const picture = this.picture(kind);
+    if (animation) picture.classList.add(animation);
+    this.now.replaceChildren(picture);
+    this.about.replaceChildren(el('small', {}, label), el('h2', {}, INFO[kind].name), el('p', {}, ...ruleText(INFO[kind].rule)));
   }
 
   /** Borrows the tray to explain a building that is already in town. */
   inspect(kind: Kind, earning: number) {
-    this.now.replaceChildren(this.picture(kind));
-    this.describe(kind, earning);
+    this.describe(kind, 'In your town');
+    this.side.replaceChildren(el('span', {}, earning < 0 ? 'Losing' : 'Earning'), el(`div.frame.${tone(earning)}`, {}, String(Math.abs(earning))), el('span', {}, points(earning)));
   }
 
   stopInspecting() {
-    if (!this.current) return;
-    this.now.replaceChildren(this.picture(this.current));
-    this.describe(this.current);
+    this.showCurrent();
   }
 
   say(text: string | null) {
@@ -146,7 +141,7 @@ export class UI {
   preview(total: number, bubbleAt: Locate, parts: { points: number; where: Locate }[], confirm: () => void) {
     this.clearPreview();
     for (const p of parts) this.previews.push(this.pin(el(`div.chip.sticker.preview.${tone(p.points)}`, {}, signed(p.points)), p.where));
-    const bubble = el(`button.bubble.${tone(total)}`, { onclick: confirm, ariaLabel: `${signed(total)} points. Build here` }, signed(total));
+    const bubble = el(`button.bubble.${tone(total)}`, { onclick: confirm, ariaLabel: `Build here for ${signed(total)} ${points(total)}` }, signed(total));
     this.previews.push(this.pin(bubble, bubbleAt));
     this.movePins();
   }
@@ -178,13 +173,14 @@ export class UI {
       step.style.setProperty('--wait', `${0.5 + i * 0.13}s`);
       ladder.append(step);
     });
-    const goal = r.next ? `${r.next.at - score} more for ${r.next.name}` : 'There is nothing higher. Bravo!';
+    const goal = r.next ? `Score ${r.next.at} to reach ${r.next.name}.` : 'That’s the highest rank there is. Bravo!';
     this.finish.replaceChildren(
-      ...(isBest ? [el('div.ribbon', {}, 'New best!')] : []),
+      ...(isBest ? [el('div.ribbon', {}, 'New best score!')] : []),
       el('h2', {}, r.name),
       total,
       ladder,
-      el('p', {}, isBest ? goal : `Best ${best} · ${goal}`),
+      ...(isBest ? [] : [el('p', {}, `Your best score is ${best}.`)]),
+      el('p', {}, goal),
       el('button.big', { onclick: again }, 'Build again'),
     );
     this.finish.classList.remove('away');
@@ -238,19 +234,25 @@ export class UI {
       onclick: () => {
         if (!sure) {
           sure = true;
-          restart.textContent = 'Clear this town?';
+          restart.textContent = 'Tap again to clear this town';
           return;
         }
         close();
         options.restart();
       },
-    }, 'Start over');
+    }, 'Start a new town');
     const close: () => void = this.dialog(
       el('div.guide', {},
-        el('header', {}, el('h2', {}, 'Who likes whom'), el('button.round', { onclick: () => close(), ariaLabel: 'Close' }, '✕')),
+        el('header', {}, el('h2', {}, 'How to play'), el('button.round', { onclick: () => close(), ariaLabel: 'Close' }, '✕')),
         el('div.scroll', {},
-          el('p.how', {}, 'Tap a tile to try a building there, then tap again to build it. Tap one in town to see what it’s earning.'),
-          el('ul', {}, ...KINDS.map((k) => el('li', {}, this.picture(k), el('div', {}, el('h3', {}, INFO[k].name, el('small', {}, BAG[k] > 1 ? `up to ${BAG[k]}` : 'just one')), el('p', {}, INFO[k].sentence))))),
+          ...[
+            'Fill the island with 25 buildings. Each one earns points from the buildings around it.',
+            'Tap a tile to see how your building would score there. Tap the same tile again to build it.',
+            'Tap a finished building to see what it’s earning.',
+          ].map((text) => el('p.how', {}, text)),
+          el('h3', {}, 'The buildings'),
+          el('p.how', {}, '“Next to” means sharing a side. Corners don’t count.'),
+          el('ul', {}, ...KINDS.map((k) => el('li', {}, this.picture(k), el('div', {}, el('h3', {}, INFO[k].name, el('small', {}, BAG[k] > 1 ? `up to ${BAG[k]} per town` : 'at most one per town')), el('p', {}, ...ruleText(INFO[k].rule)))))),
           options.canRestart && restart,
           el('button.big.quiet', { onclick: () => { close(); this.note('Close'); } }, 'Read your note again'),
         )),

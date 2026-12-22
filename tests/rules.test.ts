@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAG, CELLS, KINDS, RANKS, cellScore, makeDeck, preview, rankFor, totalScore, type Board, type Kind } from '../src/game/rules';
+import { BAG, CELLS, INFO, KINDS, RANKS, cellScore, makeDeck, preview, rankFor, totalScore, type Board, type Kind } from '../src/game/rules';
 
 const at = (cells: Record<number, Kind>): Board => Array.from({ length: CELLS }, (_, i) => cells[i] ?? null);
 
@@ -22,6 +22,17 @@ describe('scoring', () => {
   });
   it('does not wrap around the edges of the board', () => {
     expect(cellScore(at({ 4: 'cottage', 5: 'cottage' }), 4)).toBe(0);
+  });
+});
+
+describe('rule text', () => {
+  it('states exactly the points the game awards', () => {
+    for (const k of KINDS) {
+      const { likes, any, anyNewKind, rule } = INFO[k];
+      const written = [...rule.matchAll(/([+-])\[(\d+) points?\]/g)].map((m) => Number(m[1] + m[2]));
+      expect(written, k).toEqual([...Object.values(likes), any, anyNewKind].filter((n) => n !== undefined));
+      for (const other of Object.keys(likes)) expect(rule, k).toMatch(new RegExp(`each (other )?${other}`));
+    }
   });
 });
 

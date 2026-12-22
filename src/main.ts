@@ -1,5 +1,5 @@
 import './ui/style.css';
-import { INFO, KINDS, cellScore, preview, totalScore, type Effect, type Kind } from './game/rules';
+import { KINDS, cellScore, preview, totalScore, type Effect, type Kind } from './game/rules';
 import { load, newTown, store } from './game/save';
 import { Stage } from './scene/stage';
 import { model } from './scene/buildings';
@@ -59,8 +59,8 @@ function deal() {
 /** Only the first town gets hints, and only until she has the hang of it. */
 function coach() {
   const learning = save.games === 0 && mode === 'playing';
-  if (learning && placed() < 2) ui.say(ghost ? 'Tap again to build it' : 'Tap a tile to try it there');
-  else if (learning && placed() === 2 && !ghost) ui.say('Good neighbors score points');
+  if (learning && placed() < 2) ui.say(ghost ? 'Tap the same tile again to build' : 'Tap a tile to try your building there');
+  else if (learning && placed() === 2 && !ghost) ui.say('Good neighbors earn you points');
   else ui.say(null);
 }
 
@@ -259,7 +259,7 @@ async function boot() {
   });
   root.classList.add('ready');
 
-  if (import.meta.env.DEV) Object.assign(window, { stage, save, INFO });
+  if (import.meta.env.DEV) Object.assign(window, { stage, ui, save });
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
     navigator.storage?.persist?.().catch(() => {});
