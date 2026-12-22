@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { explain } from '../src/game/explain';
 import { BAG, CELLS, INFO, KINDS, RANKS, cellScore, makeDeck, preview, rankFor, totalScore, type Board, type Kind } from '../src/game/rules';
 
 const at = (cells: Record<number, Kind>): Board => Array.from({ length: CELLS }, (_, i) => cells[i] ?? null);
@@ -46,9 +47,31 @@ describe('preview', () => {
         const before = totalScore(board);
         board[order[t]] = kind;
         expect(p.total).toBe(totalScore(board) - before);
-        expect(p.effects.reduce((s, e) => s + e.points, 0)).toBe(p.total);
+        expect(p.effects.reduce((s, e) => s + e.gives + e.gets, 0)).toBe(p.total);
+        expect(p.own).toBe(cellScore(board, order[t]));
       });
     }
+  });
+});
+
+describe('explaining a preview', () => {
+  const say = (board: Board, cell: number, kind: Kind) => {
+    const p = preview(board, cell, kind);
+    return explain(kind, p.own, p.effects.map((e) => ({ kind: board[e.cell]!, gives: e.gives })));
+  };
+  it('says who earns what', () => {
+    // The case that looked like a mistake: the +2 belongs to the fountain
+    expect(say(at({ 7: 'cottage', 8: 'fountain' }), 9, 'belltower')).toBe('This bell tower earns +[1 point]. It also brings the fountain +[2 points].');
+    expect(say(at({ 11: 'cottage', 13: 'cottage', 7: 'garden' }), 12, 'cottage')).toBe('This cottage earns +[4 points]. It also brings the garden and other cottages +[6 points].');
+  });
+  it('sums up a crowd', () => {
+    expect(say(at({ 7: 'windmill', 11: 'cottage', 13: 'garden', 17: 'bakery' }), 12, 'cottage')).toBe('This cottage earns +[2 points]. It also brings its neighbors +[5 points], but costs the windmill -[3 points].');
+  });
+  it('is honest about losses and nothing', () => {
+    expect(say(at({ 11: 'windmill' }), 12, 'cottage')).toBe('This cottage earns nothing. It costs the windmill -[3 points].');
+    expect(say(at({ 11: 'bakery' }), 12, 'bakery')).toBe('This bakery loses -[3 points]. It also costs the other bakery -[3 points].');
+    expect(say(at({}), 12, 'garden')).toBe('This garden earns nothing yet.');
+    expect(say(at({ 11: 'garden' }), 12, 'windmill')).toBe('This windmill earns +[3 points].');
   });
 });
 

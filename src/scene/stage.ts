@@ -13,9 +13,11 @@ const PITCH = THREE.MathUtils.degToRad(42);
 const VIEW = new THREE.Vector3(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH));
 const RIGHT = new THREE.Vector3(Math.cos(YAW), 0, -Math.sin(YAW));
 const UP = new THREE.Vector3().crossVectors(VIEW, RIGHT).normalize();
-/** World units that must fit across and down the free part of the screen. */
+/** World units that must fit across the screen, and above and below the middle of the board. */
 const FIT_WIDTH = 7.42;
-const FIT_HEIGHT = 6.3;
+const FIT_ABOVE = 3.2;
+/** Down to the bottom of the hanging sign. */
+const FIT_BELOW = 3.55;
 
 /** A point given in screen directions, in world units, `near` towards the camera. */
 const onScreen = (x: number, y: number, near: number) =>
@@ -112,9 +114,9 @@ export class Stage {
   private frameCamera() {
     const { top, bottom } = this.shown;
     const free = this.height - top - bottom;
-    this.unit = Math.min(this.width / FIT_WIDTH, free / FIT_HEIGHT, 92);
+    this.unit = Math.min(this.width / FIT_WIDTH, free / (FIT_ABOVE + FIT_BELOW), 92);
     const cx = this.width / 2;
-    const cy = top + free * 0.52;
+    const cy = top + (free - (FIT_ABOVE + FIT_BELOW) * this.unit) / 2 + FIT_ABOVE * this.unit;
     const c = this.camera;
     c.left = -cx / this.unit;
     c.right = (this.width - cx) / this.unit;
@@ -237,10 +239,11 @@ export class Stage {
     this.island.tiles[cell].mood = 'chosen';
     for (const j of REACH[INFO[kind].reach][cell]) this.island.tiles[j].mood = 'reach';
     for (const e of effects) {
-      this.island.tiles[e.cell].mood = e.points > 0 ? 'good' : 'bad';
+      const points = e.gives + e.gets;
+      this.island.tiles[e.cell].mood = points > 0 ? 'good' : 'bad';
       const b = this.buildings[e.cell];
       if (!b) continue;
-      if (e.points > 0) b.hop(1.1);
+      if (points > 0) b.hop(1.1);
       else b.shiver = 1.2;
     }
   }

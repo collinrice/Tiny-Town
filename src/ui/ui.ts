@@ -38,10 +38,10 @@ export class UI {
   }
 
   /** Space the interface takes at the top and bottom of the screen. */
-  insets() {
+  insets(roomForHint: boolean) {
     const top = this.hud.offsetTop + this.hud.offsetHeight + 6;
     const panel = this.finish.classList.contains('away') ? this.tray : this.finish;
-    return { top: panel === this.finish ? this.hud.offsetTop : top, bottom: panel.offsetHeight };
+    return { top: panel === this.finish ? this.hud.offsetTop : top, bottom: panel.offsetHeight + (roomForHint ? this.coach.offsetHeight + 22 : 0) };
   }
 
   picture(kind: Kind) {
@@ -95,13 +95,20 @@ export class UI {
     this.about.replaceChildren(el('small', {}, label), el('h2', {}, INFO[kind].name), el('p', {}, ...ruleText(INFO[kind].rule)));
   }
 
+  /** Spells out the score change while a building hovers over a tile. */
+  explain(text: string) {
+    this.about.querySelector('small')!.textContent = 'If you build here';
+    this.about.querySelector('p')!.replaceChildren(...ruleText(text));
+  }
+
   /** Borrows the tray to explain a building that is already in town. */
   inspect(kind: Kind, earning: number) {
     this.describe(kind, 'In your town');
     this.side.replaceChildren(el('span', {}, earning < 0 ? 'Losing' : 'Earning'), el(`div.frame.${tone(earning)}`, {}, String(Math.abs(earning))), el('span', {}, points(earning)));
   }
 
-  stopInspecting() {
+  /** Goes back to the building that is up now. */
+  showPiece() {
     this.showCurrent();
   }
 

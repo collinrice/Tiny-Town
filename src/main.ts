@@ -1,5 +1,6 @@
 import './ui/style.css';
-import { KINDS, cellScore, preview, totalScore, type Effect, type Kind } from './game/rules';
+import { KINDS, cellScore, preview, totalScore, type Kind, type Preview } from './game/rules';
+import { explain } from './game/explain';
 import { load, newTown, store } from './game/save';
 import { Stage } from './scene/stage';
 import { model } from './scene/buildings';
@@ -14,7 +15,7 @@ type Mode = 'gift' | 'reading' | 'playing' | 'finished';
 let mode: Mode = 'reading';
 let stage: Stage;
 let ui: UI;
-let ghost: { cell: number; total: number; effects: Effect[] } | null = null;
+let ghost: ({ cell: number } & Preview) | null = null;
 /** The score on screen, which catches up with the real one as points pop. */
 let shown = 0;
 let inspecting = 0;
@@ -29,14 +30,17 @@ const above = (cell: number, extra = 0) => {
   return () => stage.project(cell, height + extra);
 };
 
+const bubbleAt = (cell: number) => above(cell, 0.95);
+
 /** Keeps a neighbour's label clear of the big bubble over the new building. */
 const besideBubble = (cell: number, ghostCell: number) => () => {
-  const p = stage.project(cell, 0.16);
-  const g = stage.project(ghostCell, 0);
-  const dx = p.x - g.x;
-  const behind = p.y < g.y - 10 && p.y > g.y - 100;
-  if (behind && Math.abs(dx) < 10) p.y = g.y - 118;
-  else if (behind && Math.abs(dx) < 60) p.x += Math.sign(dx) * 11;
+  const p = stage.project(cell, 0.25);
+  const bubble = bubbleAt(ghostCell)();
+  const dx = p.x - bubble.x;
+  if (Math.abs(p.y - bubble.y) < 36 && Math.abs(dx) < 50) {
+    if (Math.abs(dx) < 10) p.y = bubble.y - 38;
+    else p.x = bubble.x + Math.sign(dx) * 50;
+  }
   return p;
 };
 
@@ -46,7 +50,7 @@ function layout() {
 }
 
 function fit() {
-  const { top, bottom } = ui.insets();
+  const { top, bottom } = ui.insets(learning());
   if (mode === 'gift') stage.setInsets(root.clientHeight * 0.2, root.clientHeight * 0.16);
   else stage.setInsets(top, bottom);
 }
@@ -57,11 +61,12 @@ function deal() {
 }
 
 /** Only the first town gets hints, and only until she has the hang of it. */
+const learning = () => save.games === 0 && mode === 'playing' && placed() < 3;
+
 function coach() {
-  const learning = save.games === 0 && mode === 'playing';
-  if (learning && placed() < 2) ui.say(ghost ? 'Tap the same tile again to build' : 'Tap a tile to try your building there');
-  else if (learning && placed() === 2 && !ghost) ui.say('Good neighbors earn you points');
-  else ui.say(null);
+  if (!learning()) ui.say(null);
+  else if (ghost) ui.say('Tap the same tile again to build');
+  else ui.say(placed() < 2 ? 'Tap a tile to try your building there' : 'Good neighbors earn you points');
 }
 
 function stopInspecting() {
@@ -69,10 +74,11 @@ function stopInspecting() {
   clearTimeout(inspecting);
   inspecting = 0;
   stage.paint();
-  ui.stopInspecting();
+  ui.showPiece();
 }
 
 function cancel() {
+  if (ghost) ui.showPiece();
   ghost = null;
   stage.hideGhost();
   ui.clearPreview();
@@ -86,7 +92,11 @@ function tryAt(cell: number) {
   const p = preview(save.board, cell, kind);
   ghost = { cell, ...p };
   stage.showGhost(cell, kind, p.effects);
-  ui.preview(p.total, above(cell, 0.86), p.effects.map((e) => ({ points: e.points, where: besideBubble(e.cell, cell) })), confirm);
+  // Every number sits on the building that earns it
+  const parts = p.effects.filter((e) => e.gives).map((e) => ({ points: e.gives, where: besideBubble(e.cell, cell) }));
+  if (p.own && parts.length) parts.push({ points: p.own, where: () => stage.project(cell, -0.1) });
+  ui.preview(p.total, bubbleAt(cell), parts, confirm);
+  ui.explain(explain(kind, p.own, p.effects.map((e) => ({ kind: save.board[e.cell]!, gives: e.gives }))));
   coach();
 }
 
@@ -107,7 +117,7 @@ const CHEERS: [number, string][] = [[13, 'Heavenly!'], [10, 'Wonderful!'], [7, '
 function confirm() {
   const kind = piece();
   if (!ghost || !kind || mode !== 'playing') return;
-  const { cell, total, effects } = ghost;
+  const { cell, total, own, effects } = ghost;
   ghost = null;
   ui.clearPreview();
   tap();
@@ -119,27 +129,30 @@ function confirm() {
   stage.setTime(save.board);
   stage.build(() => {
     if (today !== town) return;
-    effects.forEach((e, i) =>
-      stage.after(0.06 + i * 0.09, () => {
+    effects.forEach((e, i) => stage.after(0.06 + i * 0.09, () => today === town && stage.hop(e.cell, e.gives + e.gets)));
+    // The new building's own points first, then whatever it brings its neighbours
+    const pops = [{ cell, points: own }, ...effects.map((e) => ({ cell: e.cell, points: e.gives }))].filter((p) => p.points);
+    pops.forEach((p, i) =>
+      stage.after(0.06 + i * 0.12, () => {
         if (today !== town) return;
-        stage.hop(e.cell, e.points);
-        ui.pop(e.points, above(e.cell, 0.1));
-        shown += e.points;
-        ui.setScore(shown, save.best, e.points);
+        ui.pop(p.points, above(p.cell, 0.3));
+        shown += p.points;
+        ui.setScore(shown, save.best, p.points);
       }),
     );
     const cheer = CHEERS.find(([at]) => total >= at);
     if (cheer) {
-      stage.after(0.2 + effects.length * 0.09, () => {
+      stage.after(0.25 + effects.length * 0.12, () => {
         if (today !== town) return;
-        ui.cheer(cheer[1], above(cell, 0.75));
+        ui.cheer(cheer[1], above(cell, 1.3));
         stage.petals(cell, 14 + total * 2);
       });
     }
-    if (last) stage.after(0.9 + effects.length * 0.09, () => today === town && finish());
+    if (last) stage.after(1 + effects.length * 0.12, () => today === town && finish());
   });
   deal();
   coach();
+  fit();
 }
 
 function finish() {

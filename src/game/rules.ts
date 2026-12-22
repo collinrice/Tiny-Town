@@ -113,14 +113,19 @@ export function cellScore(board: Board, i: number): number {
 
 export const totalScore = (board: Board) => board.reduce<number>((sum, _, i) => sum + cellScore(board, i), 0);
 
+/** How the new building and one existing building affect each other. */
 export interface Effect {
   cell: number;
-  points: number;
+  /** What the existing building gains from the new one. */
+  gives: number;
+  /** What the new building gains from the existing one. */
+  gets: number;
 }
 
 export interface Preview {
   total: number;
-  /** Each existing building's share in the change. Always adds up to `total`. */
+  /** What the new building itself earns. The rest goes to its neighbours. */
+  own: number;
   effects: Effect[];
 }
 
@@ -128,25 +133,28 @@ export interface Preview {
 export function preview(board: Board, i: number, kind: Kind): Preview {
   const next = board.slice();
   next[i] = kind;
-  const own = INFO[kind];
+  const info = INFO[kind];
   const seen = new Set<Kind>();
   const effects: Effect[] = [];
+  let own = 0;
   let total = 0;
   for (const j of NEAR[i]) {
     const other = board[j];
     if (!other) continue;
     // What the neighbour gains from us...
-    let points = cellScore(next, j) - cellScore(board, j);
+    const gives = cellScore(next, j) - cellScore(board, j);
     // ...plus what we gain from the neighbour.
-    if (REACH[own.reach][i].includes(j)) {
-      points += (own.likes[other] ?? 0) + (own.any ?? 0);
-      if (own.anyNewKind && other !== kind && !seen.has(other)) points += own.anyNewKind;
+    let gets = 0;
+    if (REACH[info.reach][i].includes(j)) {
+      gets = (info.likes[other] ?? 0) + (info.any ?? 0);
+      if (info.anyNewKind && other !== kind && !seen.has(other)) gets += info.anyNewKind;
       seen.add(other);
     }
-    if (points) effects.push({ cell: j, points });
-    total += points;
+    if (gives || gets) effects.push({ cell: j, gives, gets });
+    own += gets;
+    total += gives + gets;
   }
-  return { total, effects };
+  return { total, own, effects };
 }
 
 /** One spare of the common pieces, so she can never be quite sure what is left. */

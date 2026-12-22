@@ -104,8 +104,9 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
 /* --- Labels pinned to the town --------------------------------------- */
 .pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.pin { position: absolute; left: 0; top: 0; width: 0; height: 0; display: grid; place-items: center; }
-.pin > * { white-space: nowrap; }
+.pin { position: absolute; left: 0; top: 0; }
+/* Centred with `translate`, because the animations use `transform` */
+.pin > * { position: absolute; white-space: nowrap; translate: -50% -50%; }
 .chip { font-size: 21px; }
 .chip.good { color: #d9ffb8; }
 .chip.bad { color: #ffc2c2; }
@@ -114,7 +115,6 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .cheer { font-size: 38px; color: var(--gold); animation: cheer 1.35s forwards; -webkit-text-stroke-width: 0.17em; }
 .bubble {
   pointer-events: auto;
-  position: relative;
   min-width: 58px;
   padding: 4px 11px 6px;
   border-radius: 20px;
@@ -172,7 +172,7 @@ b.bad { color: var(--bad); }
 .coach {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 16px);
+  bottom: calc(100% + 14px);
   padding: 8px 18px 9px;
   border-radius: 99px;
   background: var(--ink);
